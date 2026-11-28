@@ -1,0 +1,2 @@
+dTelecom Python Agents SDK
+Portions of the sentence splitter, conversation processing and provider contracts are adapted for Python from dTelecom/agents-js v0.12.0, revision e652f6fb88931200507a7886be06d21bd4131676, distributed under the Apache License, Version 2.0.

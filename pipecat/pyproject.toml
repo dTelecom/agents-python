@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dtelecom-pipecat"
+version = "0.1.0"
+description = "dTelecom room transport and speech services for Pipecat"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = ["pipecat-ai>=1.17.0,<1.18", "dtelecom-server-sdk==0.1.0"]
+
+[project.optional-dependencies]
+rtc = ["dtelecom-rtc==0.1.0"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dtelecom_pipecat"]

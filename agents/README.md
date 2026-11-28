@@ -2,7 +2,7 @@
 
 Build a Python voice agent that listens and speaks in a dTelecom room. The agent uses the dTelecom server SDK for Cloud grants and speech sessions, and the Python RTC SDK for room audio and data.
 
-Install the package with its LLM integration and set `DTELECOM_CLOUD_URL`, `DTELECOM_API_KEY`, `DTELECOM_API_SECRET`, and `OPENROUTER_API_KEY`. The runnable example takes one room name. Have a second participant join the same project and room with its own grant.
+Install the package with its LLM integration and set `DTELECOM_CLOUD_URL`, `DTELECOM_API_KEY`, `DTELECOM_API_SECRET`, and `OPENROUTER_API_KEY`. Run the [voice agent example](https://github.com/dTelecom/agents-python/blob/main/agents/examples/voice_agent.py) from the `agents/` directory of this checkout. It takes one room name. Have a second participant join the same project and room with its own grant.
 
 ```sh
 python -m pip install 'dtelecom-agents[llm]'

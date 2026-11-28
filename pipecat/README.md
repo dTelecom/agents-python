@@ -6,13 +6,13 @@ Install `dtelecom-pipecat` for speech services. Install `dtelecom-pipecat[rtc]` 
 
 Use `DTelecomSTTService` and `DTelecomTTSService` from `dtelecom_pipecat`, or import `DTelecomTransport` from `dtelecom_pipecat.transport`. Each component can be used independently. Recognition expects mono PCM and associates transcripts with the input participant. Synthesis produces 48 kHz mono PCM. Service readiness and partial retirement events carry the original service metadata in `SpeechSessionFrame`.
 
-The [room voice agent](examples/room_agent.py) uses dTelecom for its room, recognition and voice, and OpenRouter for its LLM. Set the dTelecom Cloud variables and the LLM credentials on the server. The example issues the bot's grant and prints the generated room name. Give a browser participant its own grant for that room through your backend. The example uses the provider's final recognition result to propose a turn end. When using Pipecat's own turn strategy, leave `propose_turns=False`.
+The [room voice agent](https://github.com/dTelecom/agents-python/blob/main/pipecat/examples/room_agent.py) uses dTelecom for its room, recognition and voice, and OpenRouter for its LLM. Set the dTelecom Cloud variables and the LLM credentials on the server. The example issues the bot's grant and prints the generated room name. Give a browser participant its own grant for that room through your backend. The example uses the provider's final recognition result to propose a turn end. When using Pipecat's own turn strategy, leave `propose_turns=False`.
 
 To synthesize SSML, pass an entire document to the speech client or use a Pipecat TTS service configured with `input_format="ssml"` where the upstream processor provides one complete document per request. Optional watermarking requires server support. For translation or file jobs, a Pipecat function or processor can call the same `CloudClient` used to issue the room grant.
 
 ## Run the room example
 
-Install the RTC extra and Pipecat's OpenRouter integration in the same environment. Set `DTELECOM_CLOUD_URL`, `DTELECOM_API_KEY`, `DTELECOM_API_SECRET`, and `OPENROUTER_API_KEY` on your server. Use the same room name in the agent and your browser grant issuer.
+Install the RTC extra and Pipecat's OpenRouter integration in the same environment. Set `DTELECOM_CLOUD_URL`, `DTELECOM_API_KEY`, `DTELECOM_API_SECRET`, and `OPENROUTER_API_KEY` on your server. Run the following commands from the `pipecat/` directory of this checkout. Use the same room name in the agent and your browser grant issuer.
 
 ```sh
 python -m pip install 'dtelecom-pipecat[rtc]' 'pipecat-ai[openrouter]>=1.17,<1.18'

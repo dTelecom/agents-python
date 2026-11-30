@@ -188,8 +188,14 @@ class DTelecomTTSService(TTSService):
         speed: float = 1.0,
         watermark: bool = False,
         input_format: str = "text",
+        prefill_ms: int = 200,
         **kwargs,
     ):
+        if isinstance(prefill_ms, bool) or not isinstance(prefill_ms, int):
+            raise TypeError("prefill_ms must be an integer")
+        if prefill_ms < 0:
+            raise ValueError("prefill_ms must be non-negative")
+        self._prefill_bytes = prefill_ms * 48 * 2  # Mono PCM16 at 48 samples per ms.
         super().__init__(
             sample_rate=48000,
             settings=TTSSettings(voice=voice, language=language, model=None),
@@ -221,6 +227,18 @@ class DTelecomTTSService(TTSService):
                         language=self._settings.language,
                     )
                 ) as chunks:
+                    pending = []
+                    size = 0
+                    async for pcm in chunks:
+                        if pcm:
+                            pending.append(pcm)
+                            size += len(pcm)
+                            if size >= self._prefill_bytes:
+                                break
+                    # Successful short requests can play as soon as synthesis ends.
+                    for pcm in pending:
+                        await buffer.put(pcm)
+                    pending.clear()
                     async for pcm in chunks:
                         await buffer.put(pcm)
             except Exception as exc:

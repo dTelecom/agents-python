@@ -133,6 +133,8 @@ class VoiceConfig:
 _LANG_TAG = re.compile(
     r"""<lang\s+xml:lang=["']([^"']+)["']\s*>(.*?)</lang>""", re.DOTALL
 )
+# Eight 20 ms frames of mono PCM16 at 48 kHz give playout a seven-frame head start.
+_TTS_PREFILL_BYTES = 48_000 * 2 * 160 // 1000
 
 
 class DTelecomTTS:
@@ -193,17 +195,35 @@ class DTelecomTTS:
             voice = self.voices.get(segment_language) or self.voices.get(
                 self.default_language
             )
-            wire = self._stream().synthesize(
+            request = self._buffered_request(
                 piece.strip(),
                 language=voice.lang_code if voice else segment_language,
                 voice=voice.voice if voice else None,
             )
-            async with aclosing(wire):
-                async for packet in wire:
+            async with aclosing(request):
+                async for packet in request:
                     yield packet
 
+    async def _buffered_request(self, text: str, **options) -> AsyncIterator[bytes]:
+        wire = self._stream().synthesize(text, **options)
+        async with aclosing(wire):
+            pending = []
+            size = 0
+            async for packet in wire:
+                if packet:
+                    pending.append(packet)
+                    size += len(packet)
+                    if size >= _TTS_PREFILL_BYTES:
+                        break
+            # A short utterance can finish before the reserve fills.
+            for packet in pending:
+                yield packet
+            pending.clear()
+            async for packet in wire:
+                yield packet
+
     def synthesize_ssml(self, document: str):
-        return self._stream().synthesize(document, input_format="ssml")
+        return self._buffered_request(document, input_format="ssml")
 
     async def close(self):
         if self._wire:

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import tempfile
 import unittest
@@ -138,6 +139,66 @@ class Providers(unittest.IsolatedAsyncioTestCase):
 
 
 class SpeechRouting(unittest.IsolatedAsyncioTestCase):
+    async def test_each_request_prefills_by_pcm_duration_then_streams(self):
+        from dtelecom_agents.providers import DTelecomTTS
+
+        # Unequal packet lengths exercise a duration threshold independent of packet count.
+        packets = [bytes([i]) * n for i, n in enumerate([7680, 5760, 1920, 320, 640])]
+        reads = []
+
+        class Wire:
+            async def synthesize(self, text, **options):
+                for packet in packets:
+                    reads.append(text)
+                    yield packet
+
+        provider = DTelecomTTS(None)
+        provider._wire = Wire()
+        stream = provider.synthesize('one <lang xml:lang="es">dos</lang>')
+        for text in ("one", "dos"):
+            reads.clear()
+            self.assertEqual(await anext(stream), packets[0])
+            self.assertEqual(reads, [text] * 3)
+            self.assertEqual([await anext(stream) for _ in range(4)], packets[1:])
+            self.assertEqual(reads, [text] * 5)
+        self.assertEqual([p async for p in stream], [])
+
+    async def test_cancel_during_prefill_discards_audio_and_closes_wire(self):
+        from dtelecom_agents.providers import DTelecomTTS
+
+        waiting, closed = asyncio.Event(), asyncio.Event()
+
+        class Wire:
+            async def synthesize(self, text, **options):
+                try:
+                    yield bytes(1920)
+                    waiting.set()
+                    await asyncio.Event().wait()
+                finally:
+                    closed.set()
+
+        provider = DTelecomTTS(None)
+        provider._wire = Wire()
+        first = asyncio.create_task(anext(provider.synthesize("interrupted")))
+        await asyncio.wait_for(waiting.wait(), timeout=2)
+        first.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await first
+        self.assertTrue(closed.is_set())
+
+    async def test_failed_ssml_request_does_not_play_partial_prefill(self):
+        from dtelecom_agents.providers import DTelecomTTS
+
+        class Wire:
+            async def synthesize(self, document, **options):
+                yield bytes(1920)
+                raise ConnectionError("synthesis stopped")
+
+        provider = DTelecomTTS(None)
+        provider._wire = Wire()
+        with self.assertRaises(ConnectionError):
+            await anext(provider.synthesize_ssml("<speak>Hello</speak>"))
+
     async def test_voice_config_maps_language_and_keeps_ssml_whole(self):
         from types import SimpleNamespace
 

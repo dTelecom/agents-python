@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dtelecom-agents"
-version = "0.1.1"
+version = "0.1.2"
 description = "Build streaming voice agents for dTelecom rooms"
 readme = "README.md"
 license = "Apache-2.0"

@@ -11,6 +11,8 @@ python examples/voice_agent.py my-room
 
 Use `DTelecomSTT` and `DTelecomTTS` for dTelecom speech. Choose `OpenRouterLLM` or `OpenAILLM`, or implement the asynchronous `LLMPlugin` interface. The optional `memory` extra adds a local embedding model for persistent, scoped room memory. The model downloads on first use.
 
+`DTelecomTTS` collects the first 160 ms of audio from each synthesis request before streaming it to the room. This reserve smooths uneven audio delivery during speech. Shorter utterances play as soon as synthesis finishes.
+
 A participant can interrupt the agent while it is speaking. Subscribe to the `transcription`, `response`, `interrupted`, and `metrics` events to update your application. An interim result carries the speaker, utterance ID and revision. Final text drives the LLM. Tool handler timeouts use seconds and latency metrics use milliseconds.
 
 For an already issued room grant, supply `token`, `ws_url` and `fallback_urls` to `agent.start()`. A speech connection still needs separate speech credentials. For gateway speech grants, supply the issued server URL, single-use key and renewal callback to `SpeechCredentials`. The Cloud and gateway use their respective credential types.

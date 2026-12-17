@@ -54,8 +54,15 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  publish:
+  audit:
     needs: build
+    uses: ./.github/workflows/audit-wheel.yml
+    with:
+      package: ${{ inputs.package }}
+      source: candidate
+
+  publish:
+    needs: audit
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -66,3 +73,10 @@ jobs:
           name: distribution
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+
+  verify:
+    needs: publish
+    uses: ./.github/workflows/audit-wheel.yml
+    with:
+      package: ${{ inputs.package }}
+      source: published

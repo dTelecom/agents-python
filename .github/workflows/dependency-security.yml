@@ -1,0 +1,22 @@
+name: Dependency security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '37 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [agents, pipecat]
+    uses: ./.github/workflows/audit-wheel.yml
+    with:
+      package: ${{ matrix.package }}

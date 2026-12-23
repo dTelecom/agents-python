@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -43,7 +44,7 @@ def fetch_release(project, dist, target):
         print(f"Verified {name} sha256={digest}")
 
 
-def audit(wheel, module, extras, output):
+def audit(wheel, module, extras, output, *, maintenance=False):
     with tempfile.TemporaryDirectory() as env:
         venv.create(env, with_pip=False)
         python = Path(env) / "bin/python"
@@ -58,26 +59,42 @@ def audit(wheel, module, extras, output):
         pins = Path(f"{output}.txt")
         with pins.open("w") as stream:
             subprocess.run([*pip, "list", "--format=freeze"], stdout=stream, check=True)
-        if not pins.read_text().strip():
-            raise SystemExit("Empty dependency inventory")
+        name, version = wheel.name.split("-")[:2]
+        if f"{name.replace('_', '-')}=={version}" not in pins.read_text().splitlines():
+            raise SystemExit("Installed inventory is missing the candidate wheel")
         # OSV can query versions before they are available from the PyPI index.
         report = Path(f"{output}.cdx.json")
+        report.unlink(missing_ok=True)  # Never reuse a previous report on scanner failure.
         result = subprocess.run([
             sys.executable, "-m", "pip_audit", "--strict", "-s", "osv",
             "--disable-pip", "--no-deps", "-r", str(pins),
             "-f", "cyclonedx-json", "-o", str(report),
         ])
-        if result.returncode:
-            return result.returncode
-        verify_inventory(report, pins)
-        return 0
+        inventory = verify_inventory(report, pins, result.returncode)
+        findings = inventory.get("vulnerabilities", [])
+        if maintenance and len(findings) == 1:
+            installed = json.loads(subprocess.check_output([*pip, "inspect"]))
+            return inventory, installed, extras
+        message = f"{output.name} — runtime findings {len(findings)}"
+        print(message)
+        if summary := os.getenv("GITHUB_STEP_SUMMARY"):
+            with open(summary, "a") as stream:
+                print(message, file=stream)
+        return inventory, None, extras
 
 
-def verify_inventory(report, pins):
+def verify_inventory(report, pins, status):
     inventory = json.loads(report.read_text())
-    resolved = {f"{c['name']}=={c['version']}" for c in inventory["components"]}
-    if resolved != set(pins.read_text().splitlines()):
-        raise SystemExit("CycloneDX inventory differs from the installed packages")
+    components = inventory["components"]
+    resolved = {f"{c['name']}=={c['version']}" for c in components}
+    if (inventory["bomFormat"] != "CycloneDX" or not components
+            or len(resolved) != len(components)
+            or resolved != set(pins.read_text().splitlines())):
+        raise SystemExit("Invalid CycloneDX inventory or mismatch with installed packages")
+    findings = inventory.get("vulnerabilities", [])
+    if not isinstance(findings, list) or status != int(bool(findings)):
+        raise SystemExit("pip-audit status and CycloneDX findings disagree")
+    return inventory
 
 
 def main():
@@ -85,13 +102,22 @@ def main():
     parser.add_argument("package", type=Path)
     parser.add_argument("--dist", type=Path, default=Path("dist"))
     parser.add_argument("--output", type=Path, default=Path("security"))
-    parser.add_argument("--published", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--published", action="store_true")
+    mode.add_argument("--maintenance", action="store_true", help="Review upstream blockers on source builds only")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     metadata = tomllib.loads((args.package / "pyproject.toml").read_text())
     project = metadata["project"]
     module, = metadata["tool"]["hatch"]["build"]["targets"]["wheel"]["packages"]
     extras = sorted(project.get("optional-dependencies", {}))
+    required = {"dtelecom-agents": {"llm", "memory"}, "dtelecom-pipecat": {"rtc"}}[project["name"]]
+    if not required.issubset(extras):
+        raise SystemExit("Required optional audit profile is missing")
+
+    maintenance = args.maintenance and args.package == Path("pipecat")
+    if maintenance and (project["name"] != "dtelecom-pipecat" or extras != ["rtc"]):
+        raise SystemExit("Review the changed Pipecat audit profiles")
 
     with tempfile.TemporaryDirectory() as downloaded:
         dist = args.dist
@@ -101,12 +127,18 @@ def main():
         wheel, = dist.glob("*.whl")
         if not wheel.name.startswith(f"{project['name'].replace('-', '_')}-{project['version']}-"):
             raise SystemExit("Candidate wheel does not match package metadata")
-        failed = False
+        profiles = []
         for profile in ([[], extras] if extras else [[]]):
             output = args.output / f"{wheel.stem}-{'-'.join(profile) or 'base'}"
-            if audit(wheel, Path(module).name, profile, output):
-                failed = True
-        if failed:
+            profiles.append(audit(wheel, Path(module).name, profile, output, maintenance=maintenance))
+        # Collect both reports before deciding whether any failures are actionable.
+        for inventory, installed, profile in profiles:
+            if not inventory.get("vulnerabilities"):
+                continue
+            if maintenance and installed is not None:
+                from pipecat_maintenance import reviewed
+                if reviewed(inventory, installed, profile):
+                    continue
             raise SystemExit("Dependency audit failed. Inspect the logs and CycloneDX reports.")
 
 

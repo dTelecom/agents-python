@@ -10,7 +10,7 @@ readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11"
-dependencies = ["dtelecom-server-sdk==0.1.0", "dtelecom-rtc==0.1.3"]
+dependencies = ["dtelecom-server-sdk==0.1.2", "dtelecom-rtc==0.1.3"]
 
 [project.optional-dependencies]
 llm = ["httpx>=0.27,<1"]

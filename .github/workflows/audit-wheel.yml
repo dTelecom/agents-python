@@ -22,18 +22,18 @@ jobs:
       PACKAGE: ${{ inputs.package }}
       AUDITOR: ${{ github.event_name == 'pull_request' && '.base/.github' || '.github' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Use the base revision's audit policy on pull requests
         if: github.event_name == 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: .base
           sparse-checkout: .github
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
       - name: Install audit tools
@@ -43,7 +43,7 @@ jobs:
         run: python -m build --wheel "$PACKAGE" --outdir dist
       - name: Download the tested release candidate
         if: inputs.source != 'build'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: distribution
           path: dist/
@@ -65,7 +65,7 @@ jobs:
         run: python .github/audit_wheel.py "$PACKAGE" --published
       - name: Save resolved versions and CycloneDX reports
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: security-${{ inputs.package }}-${{ inputs.source }}
           path: security/
